@@ -187,44 +187,80 @@ class ProxyGenerator
     }
 
     /**
-     * Build a compatible PHP method signature using Reflection.
-     * * This is a critical internal helper for the Proxy engine. It inspects the 
-     * original method's parameters, types, default values, and return type to 
-     * reconstruct an identical signature. 
-     * * Why is this needed?
-     * PHP's inheritance rules (LSP) require the child class (the Proxy) to have 
-     * a method signature that is strictly compatible with its parent. Without 
-     * this precise reconstruction, the Proxy would trigger a Fatal Error.
+     * Generates a valid PHP method signature including parameters, default values, and return types.
+     * * This method mirrors the original method's signature to ensure full inheritance 
+     * compatibility in the generated proxy class.
      *
-     * @param \ReflectionMethod $method The reflection of the original method.
-     * @return string The generated signature (e.g., "public function save(int $id, bool $force = false): bool")
+     * @param \ReflectionMethod $method The reflection of the target method.
+     * @return string The complete method signature string (e.g., "public function name($arg = 1): string").
      */
     protected function getMethodSignature(\ReflectionMethod $method): string
     {
         $params = [];
 
         foreach ($method->getParameters() as $param) {
-            // Get the type hint if it exists (e.g., "int", "string", "User")
-            $type = $param->hasType() ? (string) $param->getType() . ' ' : '';
+            $type = '';
+            if ($param->hasType()) {
+                $type = $this->resolveType($param->getType()) . ' ';
+            }
 
-            // The variable name
             $name = '$' . $param->getName();
-
-            // Handle default values (e.g., "= null" or "= 10")
-            $default = $param->isDefaultValueAvailable()
-                ? ' = ' . var_export($param->getDefaultValue(), true)
-                : '';
-
-            // Handle variadic arguments (e.g., "...$args")
             $variadic = $param->isVariadic() ? '...' : '';
+
+            $default = '';
+            if ($param->isDefaultValueAvailable()) {
+                $defaultValue = $param->getDefaultValue();
+                $default = ' = ' . var_export($defaultValue, true);
+            }
 
             $params[] = "{$type}{$variadic}{$name}{$default}";
         }
 
-        // Handle the return type (e.g., ": void" or ": string")
-        $returnType = $method->hasReturnType() ? ': ' . (string) $method->getReturnType() : '';
+        $returnType = '';
+        if ($method->hasReturnType()) {
+            $returnType = ': ' . $this->resolveType($method->getReturnType());
+        }
 
         return "public function {$method->getName()}(" . implode(', ', $params) . "){$returnType}";
+    }
+
+    /**
+     * Resolves reflection types into a string representation compatible with generated code.
+     * * It handles:
+     * - Named types (string, int, bool, mixed, self, static).
+     * - Fully Qualified Class Names (FQCN) by prepending a backslash to non-built-in classes.
+     * - Union Types (TypeA|TypeB) introduced in PHP 8.0.
+     * - Intersection Types (TypeA&TypeB) introduced in PHP 8.1.
+     *
+     * @param \ReflectionType|null $type The reflection type object to resolve.
+     * @return string The resolved type hint string.
+     */
+    private function resolveType(?\ReflectionType $type): string
+    {
+        if (!$type) {
+            return '';
+        }
+
+        if ($type instanceof \ReflectionNamedType) {
+            $name = $type->getName();
+            return ($type->isBuiltin() || $name === 'mixed' || $name === 'self' || $name === 'static')
+                ? $name
+                : '\\' . $name;
+        }
+
+        if ($type instanceof \ReflectionUnionType || $type instanceof \ReflectionIntersectionType) {
+            $types = array_map(function (\ReflectionNamedType $t) {
+                $name = $t->getName();
+                return ($t->isBuiltin() || $name === 'mixed' || $name === 'self' || $name === 'static')
+                    ? $name
+                    : '\\' . $name;
+            }, $type->getTypes());
+
+            $separator = ($type instanceof \ReflectionUnionType) ? '|' : '&';
+            return implode($separator, $types);
+        }
+
+        return (string) $type;
     }
 
     /**

@@ -1,0 +1,8 @@
+    /**
+     * {@inheritdoc}
+     */
+    protected function onException(array $invocation, Throwable $e): mixed
+    {
+        // TODO: Log error or perform cleanup
+        throw $e;
+    }

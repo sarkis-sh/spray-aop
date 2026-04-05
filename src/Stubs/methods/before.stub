@@ -1,0 +1,7 @@
+    /**
+     * {@inheritdoc}
+     */
+    protected function before(array $invocation): void
+    {
+        // TODO: Implement pre-execution logic (e.g., Logging, Validation)
+    }

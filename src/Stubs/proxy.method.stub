@@ -1,0 +1,29 @@
+    {{ methodSignature }}
+    {
+        $args = func_get_args();
+        $ref = new \ReflectionMethod(parent::class, '{{ methodName }}');
+        $parameters = $ref->getParameters();
+        $resolvedArgs = [];
+        
+        foreach ($parameters as $index => $param) {
+            if ($param->getType() && !$param->getType()->isBuiltin()) {
+                $resolvedArgs[] = app($param->getType()->getName());
+            } else {
+                $resolvedArgs[] = array_shift($args);
+            }
+        }
+
+        $aspects = [{{ aspects_list }}];
+
+        $invocation = [
+            'instance' => $this,
+            'method'   => '{{ methodName }}',
+            'args'     => $resolvedArgs,
+            'options'  => {{ all_options }}
+        ];
+
+        return (new Pipeline())
+            ->send($invocation)
+            ->through($aspects)
+            ->then(fn($i) => parent::{{ methodName }}(...$i['args']));
+    }

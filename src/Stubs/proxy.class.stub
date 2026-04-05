@@ -1,0 +1,10 @@
+<?php
+
+namespace {{ namespace }};
+
+use {{ pipeline_namespace }};
+
+class {{ proxyClassName }} extends \{{ originalClass }} {{ implements }}
+{
+{{ methodsCode }}
+}

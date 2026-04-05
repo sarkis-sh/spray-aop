@@ -1,0 +1,8 @@
+    /**
+     * {@inheritdoc}
+     */
+    public function handle(array $invocation, Closure $next): mixed
+    {
+        // TODO: Logic before, during, or after (e.g., Caching, Transactions)
+        return $next($invocation);
+    }

@@ -1,0 +1,8 @@
+    /**
+     * {@inheritdoc}
+     */
+    protected function after(array $invocation, mixed $result): mixed
+    {
+        // TODO: Transform or log the result here
+        return $result;
+    }
